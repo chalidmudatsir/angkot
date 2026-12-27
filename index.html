@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101812"><title>ANGKOT MEDAN — Ultimate</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="loading"><div class="brand">ANGKOT <b>MEDAN</b></div><p id="loadmsg">Menyiapkan dunia Medan…</p><div class="bar"><i></i></div></div>
+<div id="game"></div>
+<header class="topbar"><div class="logo">AM<span> / ULTIMATE</span></div><div class="stats"><span>RP <b id="money">0</b></span><span>KM/H <b id="speed">0</b></span><span>BBM <b id="fuel">100%</b></span></div></header>
+<div class="mission"><small>TRAYEK AKTIF</small><strong id="route">JELAJAHI MEDAN</strong><span id="objective">Cari penumpang di sekitar jalan</span></div>
+<div class="notice" id="notice">Gunakan joystick kiri untuk belok, pedal kanan untuk jalan.</div>
+<div class="controls">
+ <div class="steer"><button id="left" aria-label="Belok kiri">◀</button><button id="right" aria-label="Belok kanan">▶</button></div>
+ <div class="pedals"><button id="brake">REM</button><button id="gas">GAS</button></div>
+</div>
+<div class="actions"><button id="pickup">AMBIL PENUMPANG</button><button id="routebtn">GANTI MISI</button><button id="reset">RESET</button></div>
+<div class="mapcredit">Map data © OpenStreetMap contributors · ODbL</div>
+<script type="module" src="./src/main.js"></script>
+</body></html>
