@@ -1,0 +1,87 @@
+name: Buat peta Medan
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+jobs:
+  peta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pasang alat
+        run: sudo apt-get update && sudo apt-get install -y osmium-tool
+      - name: Unduh data OpenStreetMap Sumatra
+        run: curl -fL --retry 3 -o /tmp/sumatra.pbf https://download.geofabrik.de/asia/indonesia/sumatra-latest.osm.pbf
+      - name: Potong wilayah Medan
+        run: |
+          osmium extract -s smart -b 98.56,3.45,98.77,3.83 /tmp/sumatra.pbf -o /tmp/box.pbf
+          osmium tags-filter /tmp/box.pbf nwr/highway nwr/building nwr/amenity nwr/shop nwr/natural=water,tree nwr/waterway=river,stream,canal nwr/leisure=park nwr/power=pole r/boundary=administrative -o /tmp/pilih.pbf
+          osmium export /tmp/pilih.pbf -f geojsonseq -o medan.geojsonseq
+      - name: Buat petak peta
+        run: |
+          rm -rf peta
+          python3 - <<'PY'
+          import json, math, os, collections
+          LAT,LON,S=3.5916,98.6783,0.006
+          def key(lon,lat): return f"{math.floor((lon-LON)/S)},{math.floor((lat-LAT)/S)}"
+          def pts(c): return [{"lat":round(y,6),"lon":round(x,6)} for x,y in c]
+          def mid(c): return (sum(p[0] for p in c)/len(c), sum(p[1] for p in c)/len(c))
+          def inside(x,y,ring):
+              r=False
+              for (ax,ay),(bx,by) in zip(ring,ring[1:]+ring[:1]):
+                  if (ay>y)!=(by>y) and x<(bx-ax)*(y-ay)/(by-ay)+ax: r=not r
+              return r
+          KEEP=("highway","building","building:levels","name","amenity","shop","religion","natural","waterway","leisure","power")
+          tiles=collections.defaultdict(list); areas=[]; city=[]
+          for line in open("medan.geojsonseq",encoding="utf-8"):
+              line=line.strip("\x1e\n ")
+              if not line: continue
+              f=json.loads(line); g=f["geometry"]; p=f["properties"]; kind=g["type"]; c=g["coordinates"]
+              rings=[c[0]] if kind=="Polygon" else [q[0] for q in c] if kind=="MultiPolygon" else []
+              if p.get("boundary")=="administrative":
+                  if rings:
+                      big=max(rings,key=len)
+                      if p.get("admin_level")=="5" and "Medan" in p.get("name",""): city=big
+                      if p.get("admin_level")=="6" and p.get("name"): areas.append((p["name"],mid(big)))
+                  continue
+              t={k:p[k] for k in KEEP if k in p}
+              if kind=="Point":
+                  tiles[key(*c)].append({"type":"node","lat":round(c[1],6),"lon":round(c[0],6),"tags":t})
+              elif kind=="LineString":
+                  if "highway" not in t and "waterway" not in t: continue
+                  run=[c[0]]; cur=None
+                  for a,b in zip(c,c[1:]):
+                      k=key((a[0]+b[0])/2,(a[1]+b[1])/2)
+                      if cur and k!=cur:
+                          tiles[cur].append({"type":"way","tags":t,"geometry":pts(run)}); run=[a]
+                      cur=k; run.append(b)
+                  if cur: tiles[cur].append({"type":"way","tags":t,"geometry":pts(run)})
+              else:
+                  t.pop("highway",None); t.pop("waterway",None)
+                  for r in rings:
+                      m=mid(r)
+                      if "building" in t or t.get("natural")=="water" or t.get("leisure")=="park":
+                          tiles[key(*m)].append({"type":"way","tags":t,"geometry":pts(r)})
+                      elif "amenity" in t or "shop" in t:
+                          tiles[key(*m)].append({"type":"node","lat":round(m[1],6),"lon":round(m[0],6),"tags":t})
+          places=sorted([n,round(y,6),round(x,6)] for n,(x,y) in areas if (inside(x,y,city) if city else n.startswith("Medan")))
+          os.makedirs("peta",exist_ok=True)
+          for k,v in tiles.items():
+              with open(f"peta/{k.replace(',','_')}.json","w",encoding="utf-8") as o:
+                  json.dump({"elements":v},o,ensure_ascii=False,separators=(",",":"))
+          with open("peta/index.json","w",encoding="utf-8") as o:
+              json.dump({"tiles":list(tiles),"places":places},o,ensure_ascii=False)
+          print(len(tiles),"petak,",len(places),"kecamatan")
+          assert tiles, "Data kosong"
+          PY
+      - name: Simpan ke repo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "peta-bot"
+          git config user.email "peta-bot@users.noreply.github.com"
+          git add -A peta
+          git commit -m "Perbarui peta Medan" || exit 0
+          git push
+          gh api -X POST repos/${{ github.repository }}/pages/builds || true
