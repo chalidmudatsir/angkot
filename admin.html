@@ -1,0 +1,54 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Admin Angkot Medan</title>
+<style>body{margin:0 auto;max-width:520px;padding:16px;font:15px/1.4 system-ui;background:#0f1c24;color:#fff}
+h1{font-size:22px}h2{font-size:16px;margin:22px 0 8px}.k{background:#ffffff12;border-radius:14px;padding:12px;margin:10px 0;overflow-wrap:anywhere}
+button,input,textarea,select{font:inherit;border-radius:10px;border:0;padding:10px;box-sizing:border-box}button{background:#ffc83d;color:#14202b;font-weight:700}
+textarea,input,select{width:100%;margin:4px 0}textarea{min-height:140px}.b{display:flex;gap:8px}.b>*{flex:1}.x{background:#ffffff22;color:#fff}#pesan{color:#ffc83d;min-height:20px}</style></head>
+<body><h1>Admin Angkot Medan</h1><div id="pesan">Memuat…</div><div id="isi"></div>
+<script type="module">
+const SDK='https://www.gstatic.com/firebasejs/12.12.0/';
+const CONFIG={
+  apiKey: "AIzaSyBkDNwi84MMQBT-ent1cjmWIEw_ZMscEN8",
+  authDomain: "angkot-2763f.firebaseapp.com",
+  projectId: "angkot-2763f",
+  storageBucket: "angkot-2763f.firebasestorage.app",
+  messagingSenderId: "256432017962",
+  appId: "1:256432017962:web:3eff848d33c9e1aaa4a953"
+};
+const $=id=>document.getElementById(id),pesan=t=>$('pesan').textContent=t;
+const el=(tag,teks='',cls='')=>{const e=document.createElement(tag);e.textContent=teks;e.className=cls;return e};
+const rp=n=>(n<0?'−':'')+'Rp'+Math.abs(n).toLocaleString('id-ID');
+const MOBIL={modern:'Modern',avanza:'Avanza',fortuner:'Fortuner',alphard:'Alphard'};
+const [app,A,D]=await Promise.all(['app','auth','firestore'].map(n=>import(SDK+'firebase-'+n+'.js')));
+const x=app.initializeApp(CONFIG),auth=A.getAuth(x),db=D.getFirestore(x);
+const tombol=(teks,fn,cls='')=>{const b=el('button',teks,cls);b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){pesan('Gagal: '+(e.code||e.message))}b.disabled=false};return b};
+let pemain=[];
+A.onAuthStateChanged(auth,async u=>{
+  const isi=$('isi');isi.textContent='';
+  if(!u){pesan('Masuk dengan akun admin.');isi.append(tombol('Masuk dengan Google',()=>A.signInWithPopup(auth,new A.GoogleAuthProvider())));return}
+  const keluar=tombol('Keluar',()=>A.signOut(auth),'x');
+  try{await muat()}catch(e){pesan(e.code==='permission-denied'?'Akun '+u.email+' bukan admin. Cek email di Rules Firestore.':'Gagal memuat: '+(e.code||e.message));isi.append(keluar);return}
+  pesan('Masuk sebagai '+u.email);
+  const teks=el('textarea');teks.value=(await D.getDoc(D.doc(db,'pengaturan','kredit'))).data()?.teks||'';
+  const cari=el('input');cari.placeholder='Cari nama atau email pemain';const daftar=el('div');cari.oninput=()=>tampil(daftar,cari.value);
+  isi.append(el('h2','Tulisan Kredit'),teks,tombol('Simpan kredit',async()=>{await D.setDoc(D.doc(db,'pengaturan','kredit'),{teks:teks.value});pesan('Kredit tersimpan.')}),
+    el('h2','Pemain ('+pemain.length+')'),cari,daftar,tombol('Muat ulang daftar',async()=>{await muat();tampil(daftar,cari.value)},'x'),el('p'),keluar);
+  tampil(daftar,'');
+});
+async function muat(){pemain=(await D.getDocs(D.collection(db,'pemain'))).docs.map(d=>({id:d.id,...d.data()}))}
+function tampil(daftar,q){
+  daftar.textContent='';q=q.toLowerCase();
+  for(const p of pemain.filter(p=>(p.nama+' '+p.email).toLowerCase().includes(q)).slice(0,50)){
+    let s={};try{s=JSON.parse(p.data)||{}}catch{}
+    const k=el('div','','k'),info=el('div');
+    const isiInfo=()=>info.textContent='Setoran '+rp(Number(s.money)||0)+' · '+(Number(s.trips)||0)+' penumpang · mobil: '+((s.owned||[]).map(m=>MOBIL[m]||m).join(', ')||'standar')+(p.hadiah?' · menunggu diambil: '+rp(p.hadiah):'');
+    isiInfo();
+    const n=el('input');n.type='number';n.inputMode='numeric';n.placeholder='Jumlah uang, mis. 100000';
+    const kirim=arah=>async()=>{const v=Math.round(Math.abs(Number(n.value)));if(!v)return pesan('Isi jumlahnya dulu.');
+      await D.updateDoc(D.doc(db,'pemain',p.id),{hadiah:D.increment(arah*v)});p.hadiah=(p.hadiah||0)+arah*v;isiInfo();n.value='';pesan((arah>0?'Ditambah ':'Dikurangi ')+rp(v)+' untuk '+p.nama+'. Masuk saat ia membuka game.')};
+    const baris=el('div','','b');baris.append(tombol('+ Tambah',kirim(1)),tombol('− Kurangi',kirim(-1),'x'));
+    const pilih=el('select');for(const [v,t] of Object.entries(MOBIL)){const o=el('option',t);o.value=v;pilih.append(o)}
+    k.append(el('b',p.nama||'(tanpa nama)'),el('div',p.email||p.id),info,n,baris,pilih,tombol('Beri mobil ini',async()=>{await D.updateDoc(D.doc(db,'pemain',p.id),{hadiahMobil:D.arrayUnion(pilih.value)});pesan(MOBIL[pilih.value]+' dikirim ke '+p.nama+'.')},'x'));
+    daftar.append(k);
+  }
+}
+</script></body></html>
