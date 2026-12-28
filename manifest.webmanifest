@@ -1,9 +1,24 @@
 {
-  "name": "Angkot Medan Ultimate",
-  "short_name": "Angkot Medan",
-  "start_url": "./",
-  "display": "standalone",
-  "orientation": "landscape",
-  "background_color": "#101812",
-  "theme_color": "#101812"
+ "name": "Angkot The Game",
+ "short_name": "Angkot",
+ "start_url": "./",
+ "scope": "./",
+ "display": "fullscreen",
+ "orientation": "landscape",
+ "background_color": "#86a866",
+ "theme_color": "#12823b",
+ "icons": [
+  {
+   "src": "icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any maskable"
+  },
+  {
+   "src": "icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
 }
